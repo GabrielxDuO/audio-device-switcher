@@ -1,15 +1,30 @@
 #pragma once
 
-#define WIN32_LEAN_AND_MEAN
+#include "icon.h"
 #include <windows.h>
 #include <shellapi.h>
+#include <string_view>
 
-// WM_APP+1 is posted to hwnd for all tray icon interactions.
-#define WM_TRAY (WM_APP + 1)
-#define TRAY_UID 1
+namespace ads {
 
-void TrayInit(HWND hwnd, HICON hIcon, const wchar_t* tip);
-void TraySetIcon(HWND hwnd, HICON hIcon);
-void TraySetTip(HWND hwnd, const wchar_t* tip);
-void TrayShowBalloon(HWND hwnd, const wchar_t* title, const wchar_t* text, DWORD infoFlags = NIIF_INFO);
-void TrayDestroy(HWND hwnd);
+// The owner window must outlive its tray icon.
+class Tray {
+public:
+    explicit Tray(HWND window);
+    ~Tray();
+    Tray(const Tray&) = delete;
+    Tray& operator=(const Tray&) = delete;
+
+    void restore();
+    void updateTheme();
+    void setTip(std::wstring_view text);
+    RECT bounds() const;
+
+private:
+    bool registerIcon();
+    AppIcon icon_;
+    NOTIFYICONDATAW data_{};
+    bool added_ = false;
+};
+
+} // namespace ads

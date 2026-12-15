@@ -3,32 +3,80 @@ name: Build
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*']
   pull_request:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build
-    runs-on: windows-latest
-
+    name: Windows x64 portable
+    runs-on: windows-2025
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup MSVC (x64)
-        uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/checkout@v7
         with:
-          arch: x64
+          persist-credentials: false
 
-      - name: Configure CMake
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+      - name: Select the runner's x64 MinGW-w64 toolchain
+        run: |
+          $bin = 'C:\mingw64\bin'
+          & "$bin\g++.exe" -v
+          $bin >> $env:GITHUB_PATH
 
-      - name: Build
-        run: cmake --build build
+      - name: Build, test and verify both portable executables
+        run: .\build.bat
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload AudioDeviceSwitcher.exe
+        uses: actions/upload-artifact@v7
         with:
-          name: AudioDeviceSwitcher-${{ github.sha }}
-          path: build/AudioDeviceSwitcher.exe
-          retention-days: 7
+          path: dist/AudioDeviceSwitcher.exe
+          archive: false
+          if-no-files-found: error
+      - name: Upload AudioDeviceSwitcherLite.exe
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/AudioDeviceSwitcherLite.exe
+          archive: false
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: build
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: AudioDeviceSwitcher.exe
+      - uses: actions/download-artifact@v8
+        with:
+          name: AudioDeviceSwitcherLite.exe
+
+      - name: Publish the verified executables
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = @('AudioDeviceSwitcher.exe', 'AudioDeviceSwitcherLite.exe')
+          foreach ($asset in $assets) {
+            $info = (Get-Item -LiteralPath $asset).VersionInfo
+            $version = "$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)"
+            if ($info.OriginalFilename -cne $asset -or $env:GITHUB_REF_NAME -cne "v$version") {
+              throw "$asset has unexpected file metadata for tag $env:GITHUB_REF_NAME"
+            }
+          }
+          $changelog = Get-Content -LiteralPath CHANGELOG.md -Raw
+          $notes = "AudioDeviceSwitcher $version (Windows x64 portable)"
+          if ($changelog -match "(?ms)^## \[$([regex]::Escape($version))\][^\n]*\n(.*?)(?=^## \[|\z)") {
+            $notes = ($Matches[1].Trim() -replace '(?m)^---\s*\z', '').Trim()
+          }
+          $notes | Set-Content -LiteralPath release_notes.txt -Encoding utf8NoBOM
+          gh release create $env:GITHUB_REF_NAME @assets --verify-tag --title $env:GITHUB_REF_NAME --notes-file release_notes.txt

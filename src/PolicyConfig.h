@@ -1,28 +1,47 @@
 #pragma once
 
-// IPolicyConfig -- undocumented COM interface used to set default audio endpoints.
-// Stable from Windows Vista through Windows 11.
-// Adapted from community reverse-engineering (stackoverflow, manyrootsofallevilrants.blogspot.com).
-
+#include "model.h"
 #include <mmdeviceapi.h>
+#include <mmreg.h>
 
-MIDL_INTERFACE("f8679f50-850a-41cf-9c72-430f290290c8")
-IPolicyConfig : public IUnknown
-{
+namespace ads::policy {
+
+// Undocumented PolicyConfig client. Use explicit GUIDs so MSVC and MinGW
+// agree on the interface without compiler-specific UUID attributes.
+inline constexpr CLSID client = {0x870af99c, 0x171d, 0x4f9e,
+                                {0xaf, 0x0d, 0xe6, 0x3d, 0xf4, 0x0c, 0x2b, 0xc9}};
+inline constexpr IID iid = {0xf8679f50, 0x850a, 0x41cf,
+                            {0x9c, 0x72, 0x43, 0x0f, 0x29, 0x02, 0x90, 0xc8}};
+
+struct IPolicyConfig : IUnknown {
+private:
+    // Preserve the ten vtable entries preceding SetDefaultEndpoint.
+    STDMETHOD(GetMixFormat)(PCWSTR, WAVEFORMATEX**) PURE;
+    STDMETHOD(GetDeviceFormat)(PCWSTR, BOOL, WAVEFORMATEX**) PURE;
+    STDMETHOD(ResetDeviceFormat)(PCWSTR) PURE;
+    STDMETHOD(SetDeviceFormat)(PCWSTR, WAVEFORMATEX*, WAVEFORMATEX*) PURE;
+    STDMETHOD(GetProcessingPeriod)(PCWSTR, BOOL, PINT64, PINT64) PURE;
+    STDMETHOD(SetProcessingPeriod)(PCWSTR, PINT64) PURE;
+    STDMETHOD(GetShareMode)(PCWSTR, struct DeviceSharing*) PURE;
+    STDMETHOD(SetShareMode)(PCWSTR, struct DeviceSharing*) PURE;
+    STDMETHOD(GetPropertyValue)(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) PURE;
+    STDMETHOD(SetPropertyValue)(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) PURE;
+
 public:
-    virtual HRESULT GetMixFormat(PCWSTR, WAVEFORMATEX**) = 0;
-    virtual HRESULT GetDeviceFormat(PCWSTR, BOOL, WAVEFORMATEX**) = 0;
-    virtual HRESULT ResetDeviceFormat(PCWSTR) = 0;
-    virtual HRESULT SetDeviceFormat(PCWSTR, WAVEFORMATEX*, WAVEFORMATEX*) = 0;
-    virtual HRESULT GetProcessingPeriod(PCWSTR, BOOL, PINT64, PINT64) = 0;
-    virtual HRESULT SetProcessingPeriod(PCWSTR, PINT64) = 0;
-    virtual HRESULT GetShareMode(PCWSTR, struct DeviceSharing*) = 0;
-    virtual HRESULT SetShareMode(PCWSTR, struct DeviceSharing*) = 0;
-    virtual HRESULT GetPropertyValue(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) = 0;
-    virtual HRESULT SetPropertyValue(PCWSTR, const PROPERTYKEY&, PROPVARIANT*) = 0;
-    virtual HRESULT SetDefaultEndpoint(PCWSTR deviceId, ERole role) = 0;
-    virtual HRESULT SetEndpointVisibility(PCWSTR, BOOL) = 0;
+    STDMETHOD(SetDefaultEndpoint)(PCWSTR id, ERole role) PURE;
 };
 
-// {870af99c-171d-4f9e-af0d-e63df40c2bc9}
-class DECLSPEC_UUID("870af99c-171d-4f9e-af0d-e63df40c2bc9") CPolicyConfigClient;
+// Windows has three roles. The flyout groups console and media under
+// "Default". Stop on the first failed call, even in a combined selection.
+template<class Setter>
+HRESULT setRoles(Role role, Setter set) {
+    if (role != Role::Communications) {
+        HRESULT hr = set(eConsole);
+        if (FAILED(hr)) return hr;
+        hr = set(eMultimedia);
+        if (FAILED(hr)) return hr;
+    }
+    return role == Role::Default ? S_OK : set(eCommunications);
+}
+
+} // namespace ads::policy

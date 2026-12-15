@@ -1,87 +1,27 @@
-# 发布指南
+# 发布 Windows 便携版
 
-## 发布流程
+## 构建与验收
 
-### 1. 更新版本号
+运行 `build.bat`，或在 GitHub Actions 的 **Build** 页面选择 **Run workflow**。
+推送到 `main`、向 `main` 提交拉取请求、推送版本标签也会运行同一套构建和测试。
+本地构建将两个独立的便携程序写入 `dist\`，Actions 的 **Artifacts** 区域可分别下载同名 EXE。
 
-修改 `CMakeLists.txt` 第 3 行：
+- `AudioDeviceSwitcher.exe` 提供设备面板和托盘菜单。
+- `AudioDeviceSwitcherLite.exe` 只提供托盘菜单。
 
-```cmake
-project(AudioDeviceSwitcher VERSION 2.1.0 ...)
+两个版本共用同一套自绘菜单。构建脚本运行 CTest 后，`scripts\verify-portable.ps1` 会逐个检查 EXE 的 x64 GUI 格式和 DLL 导入表，再将每个 EXE 单独复制到临时目录，仅保留 Windows 系统路径，运行 `--self-test`。任一检查失败或自检超过 15 秒都会阻止上传。
+
+GitHub 托管的 Windows Server 构建机无法覆盖桌面音频交互。发布前建议在 Windows 10 和 11 x64 上分别试用两个 EXE，检查托盘、设备插拔、播放与录制切换、通信设备以及 Ctrl 联动。使用完整版时还应检查左键面板。
+
+## 发布到 GitHub Releases
+
+1. 修改 `CMakeLists.txt` 中的项目版本，并在 `CHANGELOG.md` 顶部增加对应条目，例如 `## [3.0.0] - YYYY-MM-DD`。
+2. 将改动合入 `main`，确认目标提交的 **Build** 通过。
+3. 在这个提交上打标签并推送。以下命令以 3.0.0 为例。
+
+```sh
+git tag -a v3.0.0 -m "Release v3.0.0"
+git push origin v3.0.0
 ```
 
-修改 `README.md` 中的版本徽章：
-
-```markdown
-[![Version](https://img.shields.io/badge/version-2.1.0-blue)](...)
-```
-
-### 2. 更新 CHANGELOG.md
-
-在文件顶部添加新版本记录：
-
-```markdown
-## [2.1.0] - YYYY-MM-DD
-
-### 新增
-- ...
-
-### 修复
-- ...
-
-### 变更
-- ...
-```
-
-### 3. 提交并推送
-
-```bash
-git add .
-git commit -m "bump: version 2.1.0"
-git push origin main
-```
-
-### 4. 打标签并发布
-
-```bash
-git tag -a v2.1.0 -m "Release v2.1.0"
-git push origin v2.1.0
-```
-
-推送标签后，GitHub Actions 会自动编译并创建 GitHub Release，附带 `AudioDeviceSwitcher.exe`。
-
----
-
-## 紧急修复
-
-```bash
-git checkout -b hotfix/问题描述
-# 修复问题
-git add .
-git commit -m "fix: 问题描述"
-git checkout main
-git merge hotfix/问题描述
-# 修订号 +1，更新 CHANGELOG
-git tag -a v2.0.1 -m "Hotfix: 问题描述"
-git push origin main
-git push origin v2.0.1
-```
-
-## 回滚发布
-
-```bash
-# 删除本地和远程标签
-git tag -d v2.1.0
-git push origin :refs/tags/v2.1.0
-# 然后在 GitHub 上手动删除对应的 Release
-```
-
----
-
-## 注意事项
-
-- 标签格式必须为 `vX.Y.Z`
-- 推送标签前务必在本地运行 `build.bat` 验证构建
-- 必须先更新 CHANGELOG 再推送标签
-- 不要删除已被用户下载过的稳定版本标签
-- 不要在 Release 工作流运行期间推送新标签
+只有推送 `vX.Y.Z` 标签才会执行发布任务。它会下载本次构建验证过的两个 EXE，分别核对原始文件名和版本号，再用更新日志中的对应条目创建公开 Release，附上这两个文件。任一文件缺失或校验不通过都会停止发布。

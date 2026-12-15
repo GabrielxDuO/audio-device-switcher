@@ -1,61 +1,81 @@
 #include "tray.h"
-#include <shellapi.h>
+#include "startup.h"
+#include "theme.h"
 
-static NOTIFYICONDATAW g_nid = {};
+#include <algorithm>
 
-void TrayInit(HWND hwnd, HICON hIcon, const wchar_t* tip)
-{
-    g_nid        = {};
-    g_nid.cbSize = sizeof(g_nid);
-    g_nid.hWnd   = hwnd;
-    g_nid.uID    = TRAY_UID;
-    g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
-    g_nid.uCallbackMessage = WM_TRAY;
-    g_nid.hIcon  = hIcon;
-    g_nid.uVersion = NOTIFYICON_VERSION_4;
-    if (tip) wcsncpy_s(g_nid.szTip, tip, _TRUNCATE);
+namespace ads {
 
-    Shell_NotifyIconW(NIM_ADD, &g_nid);
-    Shell_NotifyIconW(NIM_SETVERSION, &g_nid);
+Tray::Tray(HWND window) {
+    data_.cbSize = sizeof(data_);
+    data_.hWnd = window;
+    data_.uID = 1;
+    data_.uCallbackMessage = trayEvent;
+    setTip(L"AudioDeviceSwitcher");
 }
 
-void TraySetIcon(HWND hwnd, HICON hIcon)
-{
-    g_nid.hWnd   = hwnd;
-    g_nid.uID    = TRAY_UID;
-    g_nid.uFlags = NIF_ICON;
-    g_nid.hIcon  = hIcon;
-    Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+Tray::~Tray() {
+    if (added_) Shell_NotifyIconW(NIM_DELETE, &data_);
 }
 
-void TraySetTip(HWND hwnd, const wchar_t* tip)
-{
-    g_nid.hWnd   = hwnd;
-    g_nid.uID    = TRAY_UID;
-    g_nid.uFlags = NIF_TIP | NIF_SHOWTIP;
-    if (tip) wcsncpy_s(g_nid.szTip, tip, _TRUNCATE);
-    Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+void Tray::restore() {
+    if (registerIcon()) KillTimer(data_.hWnd, Restore);
+    else SetTimer(data_.hWnd, Restore, 3000, nullptr);
 }
 
-void TrayShowBalloon(HWND hwnd, const wchar_t* title, const wchar_t* text, DWORD infoFlags)
-{
-    NOTIFYICONDATAW nid = {};
-    nid.cbSize    = sizeof(nid);
-    nid.hWnd      = hwnd;
-    nid.uID       = TRAY_UID;
-    nid.uFlags    = NIF_INFO;
-    nid.dwInfoFlags = infoFlags;
-    nid.uTimeout  = 2000;
-    if (title) wcsncpy_s(nid.szInfoTitle, title, _TRUNCATE);
-    if (text)  wcsncpy_s(nid.szInfo, text, _TRUNCATE);
-    Shell_NotifyIconW(NIM_MODIFY, &nid);
+bool Tray::registerIcon() {
+    // Explorer recreates its notification area on restart. A duplicate
+    // TaskbarCreated broadcast may arrive while the icon still exists.
+    added_ = false;
+    updateTheme();
+    if (!data_.hIcon) return false;
+    data_.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP | NIF_SHOWTIP;
+    if (!Shell_NotifyIconW(NIM_ADD, &data_) && !Shell_NotifyIconW(NIM_MODIFY, &data_))
+        return false;
+
+    data_.uVersion = NOTIFYICON_VERSION_4;
+    if (!Shell_NotifyIconW(NIM_SETVERSION, &data_)) {
+        Shell_NotifyIconW(NIM_DELETE, &data_);
+        return false;
+    }
+    added_ = true;
+    return true;
 }
 
-void TrayDestroy(HWND hwnd)
-{
-    NOTIFYICONDATAW nid = {};
-    nid.cbSize = sizeof(nid);
-    nid.hWnd   = hwnd;
-    nid.uID    = TRAY_UID;
-    Shell_NotifyIconW(NIM_DELETE, &nid);
+void Tray::updateTheme() {
+    const bool dark = usesDarkTheme(L"SystemUsesLightTheme");
+    data_.hIcon = icon_.get(GetSystemMetrics(SM_CXSMICON),
+                            dark ? RGB(248, 250, 255) : RGB(21, 24, 28));
+    if (!data_.hIcon) return;
+    if (added_) {
+        data_.uFlags = NIF_ICON | NIF_SHOWTIP;
+        Shell_NotifyIconW(NIM_MODIFY, &data_);
+    }
 }
+
+void Tray::setTip(std::wstring_view text) {
+    // Shell limits are in UTF-16 units. Keep surrogate pairs intact.
+    size_t count = std::min(text.size(), ARRAYSIZE(data_.szTip) - 1);
+    if (count && IS_HIGH_SURROGATE(text[count - 1])) --count;
+    if (count) memcpy(data_.szTip, text.data(), count * sizeof(wchar_t));
+    data_.szTip[count] = L'\0';
+    if (added_) {
+        data_.uFlags = NIF_TIP | NIF_SHOWTIP;
+        Shell_NotifyIconW(NIM_MODIFY, &data_);
+    }
+}
+
+RECT Tray::bounds() const {
+    NOTIFYICONIDENTIFIER id{};
+    id.cbSize = sizeof(id);
+    id.hWnd = data_.hWnd;
+    id.uID = data_.uID;
+    RECT rect{};
+    if (SUCCEEDED(Shell_NotifyIconGetRect(&id, &rect)) && !IsRectEmpty(&rect))
+        return rect;
+    POINT point{};
+    GetCursorPos(&point);
+    return {point.x, point.y, point.x + 1, point.y + 1};
+}
+
+} // namespace ads

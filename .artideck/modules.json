@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "id": "device-panel",
+      "name": "音频设备面板",
+      "description": "左键面板中的播放、录音设备列表及默认和通信设备的选择。",
+      "paths": ["src/panel.*", "src/drawing.h", "src/theme.*"],
+      "aliases": []
+    },
+    {
+      "id": "tray",
+      "name": "系统托盘",
+      "description": "托盘图标、右键菜单和快捷操作。",
+      "paths": ["src/tray.*", "src/menu.*", "src/icon.*", "res/icon.*"],
+      "aliases": []
+    },
+    {
+      "id": "audio",
+      "name": "音频设备管理",
+      "description": "枚举系统音频设备，切换默认和通信设备并同步状态。",
+      "paths": ["src/audio.*", "src/PolicyConfig.h", "src/model.*", "src/worker.*"],
+      "aliases": []
+    }
+  ]
+}

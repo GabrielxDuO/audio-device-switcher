@@ -1,106 +1,56 @@
 #pragma once
 
-#define WIN32_LEAN_AND_MEAN
+#include <array>
 #include <windows.h>
 
-enum class Language { Chinese, English, Japanese };
+namespace ads {
 
-struct I18nStrings {
-    const wchar_t* none;
-    const wchar_t* tipFormat;
-    const wchar_t* noDeviceFound;
-    const wchar_t* playbackDevices;
-    const wchar_t* playbackCommDevices;
-    const wchar_t* recordingDevices;
-    const wchar_t* recordingCommDevices;
-    const wchar_t* refreshDeviceList;
-    const wchar_t* openSoundSettings;
-    const wchar_t* startAtLogin;
-    const wchar_t* exit;
-    const wchar_t* refreshSuccess;
-    const wchar_t* deviceListUpdated;
-    const wchar_t* switchedToFmt;
-    const wchar_t* switchSuccess;
-    const wchar_t* alreadyRunning;
-    const wchar_t* notice;
+struct Strings {
+    const wchar_t *title, *playback, *recording, *primary, *communications;
+    const wchar_t *hint, *settings, *refresh, *startup, *exit;
+    const wchar_t *none, *empty, *loading, *offline, *busy;
+    const wchar_t *switchFailed, *startupFailed, *settingsFailed;
+    std::array<const wchar_t*, 4> groups;
+    std::array<const wchar_t*, 4> tipLabels;
+    const wchar_t* font;
 };
 
-inline Language DetectSystemLanguage()
-{
-    LANGID langId = GetUserDefaultUILanguage();
-    switch (PRIMARYLANGID(langId)) {
-    case LANG_CHINESE:  return Language::Chinese;
-    case LANG_JAPANESE: return Language::Japanese;
-    default:            return Language::English;
+inline constexpr Strings chinese{
+    L"音频设备", L"播放", L"录音", L"默认", L"通信",
+    L"按住 Ctrl 同时切换两项", L"声音设置", L"刷新设备列表", L"开机启动", L"退出",
+    L"无", L"没有可用设备", L"正在读取设备…", L"音频服务不可用，正在重试…", L"正在切换…",
+    L"未能完成切换，请检查设备", L"无法更改开机启动设置", L"无法打开声音设置",
+    {L"播放设备", L"播放通信设备", L"录音设备", L"录音通信设备"},
+    {L"播放：", L"播放通信：", L"录音：", L"录音通信："}, L"Microsoft YaHei UI"
+};
+
+inline constexpr Strings english{
+    L"Audio devices", L"Playback", L"Recording", L"Default", L"Comms",
+    L"Hold Ctrl to switch both", L"Sound settings", L"Refresh devices",
+    L"Start at sign-in", L"Exit", L"None", L"No devices available", L"Loading devices…",
+    L"Audio unavailable. Retrying…", L"Switching…", L"Switch failed. Check the device.",
+    L"Could not update startup", L"Could not open sound settings",
+    {L"Playback", L"Playback (communications)", L"Recording", L"Recording (communications)"},
+    {L"Out: ", L"Out (call): ", L"In: ", L"In (call): "}, L"Segoe UI"
+};
+
+inline constexpr Strings japanese{
+    L"オーディオ デバイス", L"再生", L"録音", L"既定", L"通話",
+    L"Ctrl を押しながら両方を切り替え", L"サウンド設定", L"デバイス一覧を更新",
+    L"ログオン時に起動", L"終了", L"なし", L"利用可能なデバイスがありません",
+    L"読み込み中…", L"オーディオに接続できません。再試行中…", L"切り替え中…",
+    L"デバイスを切り替えられません", L"自動起動を変更できません", L"サウンド設定を開けません",
+    {L"再生デバイス", L"通話用の再生デバイス", L"録音デバイス", L"通話用の録音デバイス"},
+    {L"再生：", L"通話再生：", L"録音：", L"通話録音："}, L"Yu Gothic UI"
+};
+
+inline const Strings& strings() {
+    static const auto language = PRIMARYLANGID(GetUserDefaultUILanguage());
+    switch (language) {
+    case LANG_CHINESE: return chinese;
+    case LANG_JAPANESE: return japanese;
+    default: return english;
     }
 }
 
-inline const I18nStrings& GetStrings()
-{
-    static const I18nStrings zh = {
-        /* none                */ L"无",
-        /* tipFormat           */ L"播放设备：%s\n播放通信设备：%s\n录制设备：%s\n录制通信设备：%s",
-        /* noDeviceFound       */ L"未找到设备",
-        /* playbackDevices     */ L"播放设备",
-        /* playbackCommDevices */ L"播放通信设备",
-        /* recordingDevices    */ L"录制设备",
-        /* recordingCommDevices*/ L"录制通信设备",
-        /* refreshDeviceList   */ L"刷新设备列表",
-        /* openSoundSettings   */ L"打开声音设置...",
-        /* startAtLogin        */ L"开机启动",
-        /* exit                */ L"退出",
-        /* refreshSuccess      */ L"刷新成功",
-        /* deviceListUpdated   */ L"设备列表已更新",
-        /* switchedToFmt       */ L"已切换到: %s",
-        /* switchSuccess       */ L"切换成功",
-        /* alreadyRunning      */ L"AudioDeviceSwitcher 已经在运行中！\n\n请在系统托盘查找图标。",
-        /* notice              */ L"提示",
-    };
-
-    static const I18nStrings en = {
-        /* none                */ L"None",
-        /* tipFormat           */ L"Playback: %s\nPlayback Comm: %s\nRecording: %s\nRecording Comm: %s",
-        /* noDeviceFound       */ L"No devices found",
-        /* playbackDevices     */ L"Playback Devices",
-        /* playbackCommDevices */ L"Playback Comm Devices",
-        /* recordingDevices    */ L"Recording Devices",
-        /* recordingCommDevices*/ L"Recording Comm Devices",
-        /* refreshDeviceList   */ L"Refresh Device List",
-        /* openSoundSettings   */ L"Open Sound Settings...",
-        /* startAtLogin        */ L"Start at Login",
-        /* exit                */ L"Exit",
-        /* refreshSuccess      */ L"Refresh Successful",
-        /* deviceListUpdated   */ L"Device list updated",
-        /* switchedToFmt       */ L"Switched to: %s",
-        /* switchSuccess       */ L"Switch Successful",
-        /* alreadyRunning      */ L"AudioDeviceSwitcher is already running!\n\nPlease look for its icon in the system tray.",
-        /* notice              */ L"Notice",
-    };
-
-    static const I18nStrings ja = {
-        /* none                */ L"なし",
-        /* tipFormat           */ L"再生デバイス：%s\n再生通信デバイス：%s\n録音デバイス：%s\n録音通信デバイス：%s",
-        /* noDeviceFound       */ L"デバイスが見つかりません",
-        /* playbackDevices     */ L"再生デバイス",
-        /* playbackCommDevices */ L"再生通信デバイス",
-        /* recordingDevices    */ L"録音デバイス",
-        /* recordingCommDevices*/ L"録音通信デバイス",
-        /* refreshDeviceList   */ L"デバイスリストを更新",
-        /* openSoundSettings   */ L"サウンド設定を開く...",
-        /* startAtLogin        */ L"スタートアップに登録",
-        /* exit                */ L"終了",
-        /* refreshSuccess      */ L"更新成功",
-        /* deviceListUpdated   */ L"デバイスリストが更新されました",
-        /* switchedToFmt       */ L"切り替え先: %s",
-        /* switchSuccess       */ L"切り替え成功",
-        /* alreadyRunning      */ L"AudioDeviceSwitcher は既に実行中です！\n\nシステムトレイのアイコンを確認してください。",
-        /* notice              */ L"通知",
-    };
-
-    static const Language lang = DetectSystemLanguage();
-    switch (lang) {
-    case Language::Chinese:  return zh;
-    case Language::Japanese: return ja;
-    default:                 return en;
-    }
-}
+} // namespace ads

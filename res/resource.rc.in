@@ -4,8 +4,7 @@
 // Embed the application manifest for DPI awareness (PerMonitorV2)
 1 RT_MANIFEST "@CMAKE_CURRENT_SOURCE_DIR@/res/app.manifest"
 
-IDI_ICON_LIGHT  ICON  "@CMAKE_CURRENT_SOURCE_DIR@/res/icon.ico"
-IDI_ICON_DARK   ICON  "@CMAKE_CURRENT_SOURCE_DIR@/res/icon-dark.ico"
+IDI_APP ICON "@CMAKE_CURRENT_SOURCE_DIR@/res/icon.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION     @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
@@ -21,12 +20,12 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName",      "GabrielxD"
-            VALUE "FileDescription",  "Audio Device Switcher"
+            VALUE "FileDescription",  "@description@"
             VALUE "FileVersion",      "@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@.0"
-            VALUE "InternalName",     "AudioDeviceSwitcher"
+            VALUE "InternalName",     "@target@"
             VALUE "LegalCopyright",   "Copyright (c) 2026 GabrielxD"
-            VALUE "OriginalFilename", "AudioDeviceSwitcher.exe"
-            VALUE "ProductName",      "AudioDeviceSwitcher"
+            VALUE "OriginalFilename", "@target@.exe"
+            VALUE "ProductName",      "@target@"
             VALUE "ProductVersion",   "@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.@PROJECT_VERSION_PATCH@.0"
         END
     END
