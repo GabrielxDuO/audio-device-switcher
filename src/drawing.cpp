@@ -126,10 +126,14 @@ bool FlyoutRenderer::begin(FlyoutSurface& s, const Colors& colors) const {
 
     // Keep the frame aligned to the actual pixel bounds at fractional DPI.
     const float width = dip(w), height = dip(h);
-    for (int i = 9; i > 0; --i) {
-        const float d = static_cast<float>(i);
-        brush_->SetColor({0, 0, 0, (10 - d) * .0035f});
-        target_->FillRoundedRectangle(D2D1::RoundedRect({-d, 3-d, width+d, height+3+d},
+    // Grow the downward offset with the blur so the shadow starts fading
+    // at the bottom edge too. Linearly decreasing weights give a quadratic fade.
+    for (int i = s.shadow; i > 0; --i) {
+        const float spread = i - .25f; // Antialias between rows at 200% DPI.
+        const float d = spread * .8f, offset = spread - d;
+        const float weight = 1.f - (i - .5f) / s.shadow;
+        brush_->SetColor({0, 0, 0, .24f * weight / s.shadow});
+        target_->FillRoundedRectangle(D2D1::RoundedRect({-d, offset-d, width+d, height+spread},
                                       corner+d, corner+d), brush_.Get());
     }
     rounded({0, 0, width, height}, corner, colors.dark ? RGB(68,68,68) : RGB(222,222,222));

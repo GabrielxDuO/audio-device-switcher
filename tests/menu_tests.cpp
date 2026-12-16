@@ -54,6 +54,11 @@ int main() {
             auto alpha = [&](int x, int y) { return pixels[px(y)*s.pixels.cx + px(x)] >> 24; };
             CHECK(alpha(0,0) == 0 && alpha(s.shadow,s.shadow) < 100);
             CHECK(alpha(s.shadow+9,s.shadow+19) == 255);
+            // The shared flyout shadow should fade immediately below the
+            // frame, without a solid strip from a fixed vertical offset.
+            const int mid = s.shadow + s.width / 2, bottom = s.shadow + s.height;
+            CHECK(alpha(mid, bottom) > alpha(mid, bottom + 2));
+            CHECK(alpha(mid, bottom + 2) > alpha(mid, bottom + 6));
 
             CHECK(s.prepare(GetSubMenu(menu, 0), true, 105));
             CHECK(s.visible == 3 && s.count == 8);

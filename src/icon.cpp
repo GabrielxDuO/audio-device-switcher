@@ -9,10 +9,11 @@ namespace {
 
 constexpr int sourceSize = 128;
 
-// Use the large embedded outline, keeping its entire alpha footprint (116 x 90).
-// Reduce the transparent margins without changing the file or panel artwork.
+// Thin the tray outline by one source pixel per edge before downsampling.
+// The centered crop leaves room for the 3x3 filter on all four sides.
 BYTE coverage(const RGBQUAD* source, int size, int x, int y) {
     constexpr int width = 118, height = 108;
+    static_assert(width <= sourceSize - 2 && height <= sourceSize - 2);
     // In units of 1/size of a source pixel, the footprint of every output
     // pixel is an integer rectangle. Weight partial overlaps at both edges.
     const int left = (sourceSize - width) / 2 * size + x * width;
@@ -22,7 +23,13 @@ BYTE coverage(const RGBQUAD* source, int size, int x, int y) {
         const int dy = std::min((sy + 1) * size, top + height) - std::max(sy * size, top);
         for (int sx = left / size; sx * size < left + width; ++sx) {
             const int dx = std::min((sx + 1) * size, left + width) - std::max(sx * size, left);
-            sum += dx * dy * source[sy * sourceSize + sx].rgbReserved;
+            BYTE alpha = 255;
+            for (int row = sy - 1; row <= sy + 1; ++row)
+                for (int col = sx - 1; col <= sx + 1; ++col)
+                    alpha = std::min(alpha, source[row * sourceSize + col].rgbReserved);
+            // Keep the arrowheads legible at 100% and 125% scaling.
+            if (size <= 20) alpha = (2 * alpha + source[sy * sourceSize + sx].rgbReserved) / 3;
+            sum += dx * dy * alpha;
         }
     }
     return static_cast<BYTE>((sum + width * height / 2) / (width * height));
