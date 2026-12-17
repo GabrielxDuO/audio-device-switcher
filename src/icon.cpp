@@ -9,9 +9,30 @@ namespace {
 
 constexpr int sourceSize = 128;
 
-// Thin the tray outline by one source pixel per edge before downsampling.
-// The centered crop leaves room for the 3x3 filter on all four sides.
-BYTE coverage(const RGBQUAD* source, int size, int x, int y) {
+bool useThinTrayIcon() {
+    // Windows 10 and 11 both report version 10.0. Match the lighter tray
+    // glyphs starting with the first Windows 11 build.
+    OSVERSIONINFOEXW version{};
+    version.dwOSVersionInfoSize = sizeof(version);
+    version.dwBuildNumber = 22000;
+    return VerifyVersionInfoW(&version, VER_BUILDNUMBER,
+        VerSetConditionMask(0, VER_BUILDNUMBER, VER_GREATER_EQUAL)) != FALSE;
+}
+
+BYTE strokeAlpha(const RGBQUAD* pixel, int size, bool thin) {
+    const BYTE original = pixel->rgbReserved;
+    if (!thin || !original) return original;
+    // Thin the outline by one source pixel per edge before downsampling.
+    BYTE alpha = original;
+    for (int row = -1; row <= 1; ++row)
+        for (int col = -1; col <= 1; ++col)
+            alpha = std::min(alpha, pixel[row * sourceSize + col].rgbReserved);
+    // Keep the arrowheads legible at 100% and 125% scaling.
+    return size <= 20 ? (2 * alpha + original) / 3 : alpha;
+}
+
+BYTE coverage(const RGBQUAD* source, int size, int x, int y, bool thin) {
+    // The centered crop leaves room for the 3x3 filter on all four sides.
     constexpr int width = 118, height = 108;
     static_assert(width <= sourceSize - 2 && height <= sourceSize - 2);
     // In units of 1/size of a source pixel, the footprint of every output
@@ -23,13 +44,7 @@ BYTE coverage(const RGBQUAD* source, int size, int x, int y) {
         const int dy = std::min((sy + 1) * size, top + height) - std::max(sy * size, top);
         for (int sx = left / size; sx * size < left + width; ++sx) {
             const int dx = std::min((sx + 1) * size, left + width) - std::max(sx * size, left);
-            BYTE alpha = 255;
-            for (int row = sy - 1; row <= sy + 1; ++row)
-                for (int col = sx - 1; col <= sx + 1; ++col)
-                    alpha = std::min(alpha, source[row * sourceSize + col].rgbReserved);
-            // Keep the arrowheads legible at 100% and 125% scaling.
-            if (size <= 20) alpha = (2 * alpha + source[sy * sourceSize + sx].rgbReserved) / 3;
-            sum += dx * dy * alpha;
+            sum += dx * dy * strokeAlpha(source + sy * sourceSize + sx, size, thin);
         }
     }
     return static_cast<BYTE>((sum + width * height / 2) / (width * height));
@@ -60,10 +75,11 @@ HICON scaleIcon(HBITMAP source, int size, COLORREF color) {
         info.fIcon = TRUE;
         info.hbmColor = CreateDIBSection(dc, &bitmap, DIB_RGB_COLORS, &data, nullptr, 0);
         if (info.hbmColor) {
+            const bool thin = useThinTrayIcon();
             auto* out = static_cast<RGBQUAD*>(data);
             for (int y = 0; y < size; ++y) {
                 for (int x = 0; x < size; ++x) {
-                    const BYTE a = coverage(pixels, size, x, y);
+                    const BYTE a = coverage(pixels, size, x, y, thin);
                     // Shell_NotifyIcon expects premultiplied BGRA.
                     auto tint = [a](BYTE value) { return static_cast<BYTE>((value * a + 127) / 255); };
                     *out++ = {tint(GetBValue(color)), tint(GetGValue(color)), tint(GetRValue(color)), a};
